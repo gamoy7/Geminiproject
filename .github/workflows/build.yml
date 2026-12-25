@@ -1,4 +1,4 @@
-name: Build KurirKit APK
+name: Build KurirKit Premium APK
 
 on:
   push:
@@ -11,11 +11,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Ekstrak KurirKit.zip
+      - name: Ekstrak KurirKitPremium.zip
         run: |
           rm -rf build_src
           mkdir -p build_src
-          unzip -o KurirKit.zip -d build_src
+          unzip -o KurirKitPremium.zip -d build_src
 
       - name: Setup JDK 17
         uses: actions/setup-java@v4
@@ -30,15 +30,15 @@ jobs:
           cache-read-only: false
 
       - name: Build Release APK
-        working-directory: build_src/KurirKit
+        working-directory: build_src/KurirKitPremium
         run: gradle assembleRelease --stacktrace
 
       - name: Cek Ukuran APK
-        working-directory: build_src/KurirKit
+        working-directory: build_src/KurirKitPremium
         run: ls -lh app/build/outputs/apk/release/*.apk
 
       - name: Upload Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: KurirKit-release-${{ github.sha }}
-          path: build_src/KurirKit/app/build/outputs/apk/release/*.apk
+          name: KurirKitPremium-release-${{ github.sha }}
+          path: build_src/KurirKitPremium/app/build/outputs/apk/release/*.apk
