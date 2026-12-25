@@ -1,4 +1,4 @@
-name: Build APK dari ZIP
+name: Build KurirKit APK
 
 on:
   push:
@@ -9,34 +9,36 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Ambil isi repo
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Ekstrak FastOrderJnT.zip
+      - name: Ekstrak KurirKit.zip
         run: |
           rm -rf build_src
           mkdir -p build_src
-          unzip -o FastOrderJnT.zip -d build_src
-          ls -la build_src/FastOrderJnT
+          unzip -o KurirKit.zip -d build_src
 
-      - name: Siapkan JDK 17
+      - name: Setup JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Siapkan Gradle 8.7
+      - name: Setup Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
           cache-read-only: false
 
-      - name: Build Debug APK
-        working-directory: build_src/FastOrderJnT
-        run: gradle assembleDebug --stacktrace
+      - name: Build Release APK
+        working-directory: build_src/KurirKit
+        run: gradle assembleRelease --stacktrace
 
-      - name: Upload Artifact APK
+      - name: Cek Ukuran APK
+        working-directory: build_src/KurirKit
+        run: ls -lh app/build/outputs/apk/release/*.apk
+
+      - name: Upload Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: FastOrder-debug-${{ github.sha }}
-          path: build_src/FastOrderJnT/app/build/outputs/apk/debug/*.apk
+          name: KurirKit-release-${{ github.sha }}
+          path: build_src/KurirKit/app/build/outputs/apk/release/*.apk
