@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -72,3 +75,9 @@ jobs:
         with:
           name: KurirKitPremium-release-${{ github.sha }}
           path: ${{ steps.proj.outputs.dir }}/app/build/outputs/apk/release/*.apk
+
+      - name: Terbitkan ke Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "build-${{ github.run_number }}" "${{ steps.proj.outputs.dir }}"/app/build/outputs/apk/release/*.apk --title "KurirKit build ${{ github.run_number }}" --notes "APK otomatis" --target "${{ github.sha }}"
