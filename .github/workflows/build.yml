@@ -34,17 +34,14 @@ jobs:
           FILE=$(cari)
           if [ -z "$FILE" ]; then
             ZIP=$(find . -type f -iname '*kurirkit*.zip' -printf '%f\t%p\n' | sort | tail -n 1 | cut -f2)
-            FIX=$(find . -type f -iname '*kurirkit*update-fix*.zip' | sort | tail -n 1)
-            ZIP=${FIX:-$ZIP}
-            test -n "$ZIP" || { echo "Project tidak ada. Upload KurirKitPremium-update-fix.zip ke repo. Isi repo sekarang:"; git ls-files; exit 1; }
+            test -n "$ZIP" || { echo "ZIP project tidak ada di repo. Isi repo:"; git ls-files; exit 1; }
             echo "Mengekstrak $ZIP"
             unzip -q -o "$ZIP" -d ./hasil-ekstrak
             FILE=$(cari)
           fi
-          test -n "$FILE" || { echo "settings.gradle tidak ada di dalam ZIP"; exit 1; }
+          test -n "$FILE" || { echo "settings.gradle tidak ditemukan di dalam ZIP"; exit 1; }
           DIR=$(dirname "$FILE")
           echo "Folder project: $DIR"
-          grep -q 'kurirkit.jks' "$DIR/app/build.gradle.kts" || { echo "Project ini masih versi lama. Upload KurirKitPremium-update-fix.zip."; }
           echo "dir=$DIR" >> "$GITHUB_OUTPUT"
 
       - name: Buat gradlew jika belum ada
@@ -58,13 +55,20 @@ jobs:
         env:
           KK_KEYSTORE_BASE64: ${{ secrets.KK_KEYSTORE_BASE64 }}
         run: |
-          test -n "$KK_KEYSTORE_BASE64" || { echo "Secret KK_KEYSTORE_BASE64 belum diisi"; }
-          echo "$KK_KEYSTORE_BASE64" | base64 -d > kurirkit.jks
+          if [ -n "$KK_KEYSTORE_BASE64" ]; then
+            echo "$KK_KEYSTORE_BASE64" | base64 -d > kurirkit.jks
+            echo "Keystore release disiapkan."
+          else
+            echo "⚠️ Secret KK_KEYSTORE_BASE64 belum diisi — build akan pakai debug signing (fallback)."
+          fi
 
       - name: Build Release APK (< 5 MB)
         working-directory: ${{ steps.proj.outputs.dir }}
         env:
           KK_STORE_PASSWORD: ${{ secrets.KK_STORE_PASSWORD }}
+          KK_KEYSTORE_FILE: ${{ github.workspace }}/${{ steps.proj.outputs.dir }}/kurirkit.jks
+          KK_KEY_ALIAS: ${{ secrets.KK_KEY_ALIAS }}
+          KK_KEY_PASSWORD: ${{ secrets.KK_KEY_PASSWORD }}
         run: ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: Cek Ukuran APK
@@ -80,4 +84,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "build-${{ github.run_number }}" "${{ steps.proj.outputs.dir }}"/app/build/outputs/apk/release/*.apk --title "KurirKit build ${{ github.run_number }}" --notes "APK otomatis" --target "${{ github.sha }}"
+          APK=$(ls "${{ steps.proj.outputs.dir }}"/app/build/outputs/apk/release/*.apk | head -n 1)
+          gh release create "build-${{ github.run_number }}" "$APK" \
+            --title "KurirKit build ${{ github.run_number }}" \
+            --notes "APK otomatis dari workflow." \
+            --target "${{ github.sha }}"
