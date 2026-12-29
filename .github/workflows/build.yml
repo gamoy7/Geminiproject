@@ -24,7 +24,23 @@ jobs:
           gradle-version: '8.7'
           cache-read-only: false
 
+      - name: Cari folder project
+        id: proj
+        run: |
+          FILE=$(find . -type f \( -name settings.gradle.kts -o -name settings.gradle \) -not -path '*/build/*' -printf '%d %p\n' | sort -n | head -n 1 | cut -d' ' -f2-)
+          test -n "$FILE" || { echo "settings.gradle tidak ditemukan. Pastikan ZIP sudah diekstrak sebelum di-upload."; exit 1; }
+          DIR=$(dirname "$FILE")
+          echo "Folder project: $DIR"
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+
+      - name: Buat gradlew jika belum ada
+        working-directory: ${{ steps.proj.outputs.dir }}
+        run: |
+          test -f gradlew || gradle wrapper --gradle-version 8.7
+          chmod +x gradlew
+
       - name: Siapkan kunci tanda tangan
+        working-directory: ${{ steps.proj.outputs.dir }}
         env:
           KK_KEYSTORE_BASE64: ${{ secrets.KK_KEYSTORE_BASE64 }}
         run: |
@@ -32,15 +48,16 @@ jobs:
           echo "$KK_KEYSTORE_BASE64" | base64 -d > kurirkit.jks
 
       - name: Build Release APK (< 5 MB)
+        working-directory: ${{ steps.proj.outputs.dir }}
         env:
           KK_STORE_PASSWORD: ${{ secrets.KK_STORE_PASSWORD }}
-        run: gradle assembleRelease --stacktrace
+        run: ./gradlew assembleRelease --no-daemon --stacktrace
 
       - name: Cek Ukuran APK
-        run: ls -lh app/build/outputs/apk/release/*.apk
+        run: ls -lh "${{ steps.proj.outputs.dir }}"/app/build/outputs/apk/release/*.apk
 
       - name: Upload Release APK
         uses: actions/upload-artifact@v4
         with:
           name: KurirKitPremium-release-${{ github.sha }}
-          path: app/build/outputs/apk/release/*.apk
+          path: ${{ steps.proj.outputs.dir }}/app/build/outputs/apk/release/*.apk
